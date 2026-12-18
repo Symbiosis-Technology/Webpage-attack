@@ -1,0 +1,1510 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#05070a" />
+<title>StressLab · 网站压测台</title>
+<style>
+/* ===== 设计变量 ===== */
+:root{
+  --surface:#05070a;
+  --panel:#0a1016;
+  --panel-2:#0f1922;
+  --line:rgba(120,210,185,.13);
+  --line-strong:rgba(120,210,185,.28);
+  --primary:#12c894;
+  --primary-2:#4be8c0;
+  --primary-soft:rgba(18,200,148,.10);
+  --primary-glow:rgba(18,200,148,.35);
+  --accent:#ff9d3d;
+  --danger:#ff6b6b;
+  --violet:#a78bfa;
+  --text-hi:#eafaf4;
+  --text-mid:#9db3ad;
+  --text-low:#617a74;
+  --mono:ui-monospace,SFMono-Regular,"JetBrains Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:system-ui,-apple-system,"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+  --radius:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--surface);
+  color:var(--text-hi);
+  font-family:var(--sans);
+  font-size:15px;
+  line-height:1.55;
+  -webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+a{color:inherit}
+button{font-family:inherit;cursor:pointer}
+input,select,textarea{font-family:inherit}
+
+/* ===== 背景网格 ===== */
+.grid-bg{
+  position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:
+    linear-gradient(rgba(120,210,185,.045) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(120,210,185,.045) 1px,transparent 1px);
+  background-size:56px 56px;
+  mask-image:radial-gradient(ellipse 90% 70% at 50% 0%,#000 20%,transparent 85%);
+  -webkit-mask-image:radial-gradient(ellipse 90% 70% at 50% 0%,#000 20%,transparent 85%);
+}
+.glow{
+  position:fixed;top:-320px;left:50%;transform:translateX(-50%);
+  width:900px;height:600px;z-index:0;pointer-events:none;
+  background:radial-gradient(ellipse at center,rgba(18,200,148,.16),transparent 68%);
+  filter:blur(20px);
+}
+
+/* ===== 顶栏 ===== */
+header{
+  position:sticky;top:0;z-index:20;
+  background:rgba(5,7,10,.82);
+  backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--line);
+}
+.head-inner{
+  max-width:1400px;margin:0 auto;padding:12px clamp(14px,3vw,28px);
+  display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+}
+.brand{display:flex;align-items:center;gap:11px;min-width:0}
+.mark{
+  width:34px;height:34px;flex:0 0 34px;border-radius:10px;
+  display:grid;place-items:center;
+  background:linear-gradient(160deg,rgba(18,200,148,.22),rgba(18,200,148,.04));
+  border:1px solid var(--line-strong);
+  box-shadow:0 0 22px rgba(18,200,148,.18),inset 0 0 12px rgba(18,200,148,.08);
+}
+.brand-txt{min-width:0}
+.brand-txt h1{
+  margin:0;font-size:16px;font-weight:600;letter-spacing:.02em;
+  display:flex;align-items:center;gap:8px;
+}
+.brand-txt h1 em{
+  font-family:var(--mono);font-style:normal;font-weight:600;
+  letter-spacing:.14em;font-size:12px;color:var(--primary);
+  text-transform:uppercase;
+}
+.brand-txt p{margin:1px 0 0;font-size:12px;color:var(--text-low)}
+.head-right{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tag{
+  display:inline-flex;align-items:center;gap:6px;
+  font-family:var(--mono);font-size:11px;letter-spacing:.04em;
+  padding:4px 9px;border-radius:999px;
+  border:1px solid var(--line);color:var(--text-mid);
+  background:rgba(255,255,255,.02);white-space:nowrap;
+}
+.tag .dot{width:5px;height:5px;border-radius:50%;background:var(--primary);box-shadow:0 0 8px var(--primary-glow)}
+.tag.warn{border-color:rgba(255,157,61,.28);color:#ffd08a}
+.tag.warn .dot{background:var(--accent);box-shadow:0 0 8px rgba(255,157,61,.4)}
+
+/* ===== 布局 ===== */
+main{
+  position:relative;z-index:1;
+  max-width:1400px;margin:0 auto;
+  padding:clamp(14px,2.4vw,24px) clamp(14px,3vw,28px) 48px;
+  display:grid;grid-template-columns:minmax(0,1fr);gap:14px;
+}
+@media (min-width:1024px){
+  main{grid-template-columns:352px minmax(0,1fr);align-items:start}
+  .col-config{position:sticky;top:74px}
+}
+.col-main{display:flex;flex-direction:column;gap:14px;min-width:0}
+
+/* ===== 面板 ===== */
+.panel{
+  background:linear-gradient(180deg,rgba(15,25,34,.92),rgba(8,12,17,.92));
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  box-shadow:0 20px 40px -30px #000,inset 0 1px 0 rgba(255,255,255,.028);
+  overflow:hidden;
+}
+.panel-head{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:10px 14px;border-bottom:1px solid var(--line);
+  background:rgba(255,255,255,.014);
+}
+.panel-title{
+  display:flex;align-items:center;gap:8px;
+  font-size:13px;font-weight:500;letter-spacing:.02em;color:var(--text-hi);
+}
+.panel-title .bullet{
+  width:6px;height:6px;border-radius:50%;background:var(--primary);
+  box-shadow:0 0 10px var(--primary-glow);flex:0 0 6px;
+}
+.panel-body{padding:clamp(12px,2vw,16px)}
+.hint{font-size:12px;color:var(--text-low);line-height:1.5}
+.hint-tight{margin:6px 0 0}
+
+/* ===== 表单 ===== */
+.field{margin-bottom:14px}
+.field:last-child{margin-bottom:0}
+.field-label{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  font-size:12px;color:var(--text-mid);margin-bottom:6px;letter-spacing:.02em;
+}
+.field-label .val{font-family:var(--mono);color:var(--primary);font-size:12px}
+.input{
+  width:100%;padding:9px 11px;border-radius:9px;
+  background:rgba(4,8,11,.85);
+  border:1px solid var(--line);
+  color:var(--text-hi);font-size:13px;outline:none;
+  transition:border-color .18s,box-shadow .18s,background .18s;
+}
+.input::placeholder{color:#4d625d}
+.input:focus{
+  border-color:var(--line-strong);
+  box-shadow:0 0 0 3px rgba(18,200,148,.10);
+  background:rgba(4,8,11,1);
+}
+.input:disabled{opacity:.55;cursor:not-allowed}
+select.input{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--text-low) 50%),linear-gradient(135deg,var(--text-low) 50%,transparent 50%);background-position:calc(100% - 15px) 55%,calc(100% - 10px) 55%;background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-right:28px}
+textarea.input{min-height:74px;resize:vertical;line-height:1.5}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+/* 快速预设 */
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:5px 9px;border-radius:8px;
+  border:1px solid var(--line);
+  background:rgba(255,255,255,.02);
+  color:var(--text-mid);font-size:12px;
+  transition:.16s;
+}
+.chip:hover:not(:disabled){border-color:var(--line-strong);color:var(--text-hi);background:rgba(18,200,148,.06)}
+.chip.active{border-color:var(--line-strong);color:#7df0cf;background:var(--primary-soft)}
+.chip:disabled{opacity:.45;cursor:not-allowed}
+.chip .n{font-family:var(--mono);font-size:10.5px;opacity:.62}
+
+/* 模式切换 */
+.mode-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.mode-grid .chip{justify-content:center;padding:8px 6px;font-size:12px}
+.tip{
+  margin-top:7px;font-size:11.5px;line-height:1.5;color:var(--text-low);
+  display:flex;gap:6px;align-items:flex-start;
+}
+.tip b{color:var(--text-mid);font-weight:500}
+
+/* 滑块 */
+.slider{
+  -webkit-appearance:none;appearance:none;width:100%;height:5px;border-radius:99px;
+  background:linear-gradient(90deg,var(--primary) var(--p,0%),rgba(255,255,255,.08) var(--p,0%));
+  outline:none;margin:8px 0 2px;
+}
+.slider::-webkit-slider-thumb{
+  -webkit-appearance:none;width:15px;height:15px;border-radius:50%;
+  background:#eafaf4;border:3px solid var(--primary);cursor:pointer;
+  box-shadow:0 0 10px rgba(18,200,148,.5);transition:transform .15s;
+}
+.slider::-webkit-slider-thumb:hover{transform:scale(1.12)}
+.slider::-moz-range-thumb{
+  width:13px;height:13px;border-radius:50%;background:#eafaf4;
+  border:3px solid var(--primary);cursor:pointer;box-shadow:0 0 10px rgba(18,200,148,.5);
+}
+.slider:disabled{opacity:.5}
+
+/* 折叠 */
+.acc-btn{
+  width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:8px 11px;border-radius:9px;font-size:12px;color:var(--text-mid);
+  background:rgba(255,255,255,.02);border:1px solid var(--line);transition:.16s;
+}
+.acc-btn:hover{border-color:var(--line-strong);color:var(--text-hi)}
+.acc-btn .caret{transition:transform .2s}
+.acc-btn.open .caret{transform:rotate(180deg)}
+.acc-body{display:none;margin-top:8px;flex-direction:column;gap:7px}
+.acc-body.open{display:flex}
+.hrow{display:flex;gap:6px;align-items:center}
+.hrow .input{padding:7px 9px;font-size:12px}
+.icon-btn{
+  flex:0 0 auto;padding:7px;border-radius:7px;border:1px solid transparent;
+  background:transparent;color:var(--text-low);line-height:0;transition:.15s;
+}
+.icon-btn:hover{color:var(--danger);background:rgba(255,107,107,.08)}
+
+/* 授权确认 */
+.consent{
+  display:flex;gap:9px;align-items:flex-start;
+  padding:10px;border-radius:10px;cursor:pointer;
+  background:rgba(255,157,61,.05);
+  border:1px solid rgba(255,157,61,.18);
+  font-size:12px;line-height:1.5;color:var(--text-mid);
+  transition:.16s;
+}
+.consent:hover{border-color:rgba(255,157,61,.32)}
+.consent input{
+  margin:2px 0 0;width:15px;height:15px;flex:0 0 15px;
+  accent-color:var(--accent);cursor:pointer;
+}
+
+/* 按钮 */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  width:100%;padding:11px 14px;border-radius:10px;border:1px solid transparent;
+  font-size:13.5px;font-weight:500;letter-spacing:.02em;transition:.18s;
+}
+.btn-primary{
+  background:linear-gradient(135deg,var(--primary),#0fb183);
+  color:#04120d;border-color:rgba(75,232,192,.5);
+  box-shadow:0 8px 24px -12px rgba(18,200,148,.85),inset 0 1px 0 rgba(255,255,255,.25);
+}
+.btn-primary:hover:not(:disabled){filter:brightness(1.07);box-shadow:0 10px 28px -10px rgba(18,200,148,.9)}
+.btn-primary:disabled{opacity:.42;cursor:not-allowed;box-shadow:none}
+.btn-danger{
+  background:rgba(255,107,107,.12);color:#ffb3b3;
+  border-color:rgba(255,107,107,.35);
+}
+.btn-danger:hover{background:rgba(255,107,107,.2)}
+.btn-ghost{
+  background:rgba(255,255,255,.03);color:var(--text-mid);
+  border-color:var(--line);width:auto;padding:7px 11px;font-size:12px;
+}
+.btn-ghost:hover{border-color:var(--line-strong);color:var(--text-hi)}
+
+.err{
+  font-size:12px;line-height:1.5;padding:8px 10px;border-radius:9px;
+  background:rgba(255,107,107,.09);border:1px solid rgba(255,107,107,.28);color:#ffb3b3;
+}
+
+/* 进度 */
+.progress{height:5px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+.progress > i{
+  display:block;height:100%;width:0%;border-radius:99px;
+  background:linear-gradient(90deg,var(--primary),var(--primary-2));
+  box-shadow:0 0 12px rgba(18,200,148,.6);transition:width .45s ease;
+}
+.run-meta{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--text-low);margin-top:5px}
+
+/* ===== 结论条 ===== */
+.verdict{
+  display:flex;gap:10px;align-items:flex-start;
+  padding:11px 13px;border-radius:12px;font-size:13px;line-height:1.5;
+  border:1px solid var(--line);background:rgba(255,255,255,.02);color:var(--text-mid);
+}
+.verdict svg{flex:0 0 16px;margin-top:1px}
+.verdict.primary{background:rgba(18,200,148,.07);border-color:rgba(18,200,148,.26);color:#b7f5e2}
+.verdict.accent{background:rgba(255,157,61,.07);border-color:rgba(255,157,61,.26);color:#ffdca8}
+.verdict.danger{background:rgba(255,107,107,.07);border-color:rgba(255,107,107,.26);color:#ffc0c0}
+
+/* ===== 指标卡 ===== */
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media (min-width:620px){.stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:1240px){.stats{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.stat{
+  padding:11px 12px;border-radius:12px;
+  background:linear-gradient(180deg,rgba(15,25,34,.92),rgba(8,12,17,.92));
+  border:1px solid var(--line);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.03);
+  min-width:0;
+}
+.stat-top{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px}
+.stat-label{font-size:11.5px;color:var(--text-mid);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat-ico{color:var(--text-low);line-height:0;opacity:.75;flex:0 0 auto}
+.stat-val{display:flex;align-items:baseline;gap:4px;min-width:0}
+.stat-num{
+  font-family:var(--mono);font-size:clamp(19px,2.6vw,25px);font-weight:500;
+  line-height:1.1;letter-spacing:-.01em;overflow-wrap:anywhere;
+}
+.stat-unit{font-family:var(--mono);font-size:11px;color:var(--text-low);flex:0 0 auto}
+.stat-sub{font-size:11px;color:var(--text-low);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-primary{color:var(--primary)}
+.c-accent{color:var(--accent)}
+.c-danger{color:var(--danger)}
+.c-hi{color:var(--text-hi)}
+
+/* ===== 图表 ===== */
+.chart-wrap{position:relative;width:100%;height:clamp(160px,24vw,232px)}
+.chart-wrap svg{display:block;width:100%;height:100%}
+.chart-empty{
+  position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:3px;text-align:center;padding:0 16px;
+}
+.chart-empty .t1{font-size:13px;color:var(--text-low)}
+.chart-empty .t2{font-size:11.5px;color:var(--text-low);opacity:.75}
+.legend{display:flex;align-items:center;gap:14px;font-size:11.5px;color:var(--text-mid)}
+.legend i{display:inline-block;width:16px;height:2px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.legend .l1{background:var(--primary)}
+.legend .l2{background:var(--accent)}
+.chart-foot{
+  display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  margin-top:6px;font-size:11px;font-family:var(--mono);color:var(--text-low);
+}
+
+/* ===== 双栏 ===== */
+.duo{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+@media (min-width:900px){.duo{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+
+/* 堆叠条 */
+.stack{display:flex;height:9px;border-radius:99px;overflow:hidden;background:rgba(255,255,255,.06)}
+.stack > i{display:block;height:100%;transition:width .4s ease}
+.dist-list{display:flex;flex-direction:column;gap:6px;margin-top:13px}
+.dist-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}
+.dist-row .left{display:flex;align-items:center;gap:7px;min-width:0;color:var(--text-mid)}
+.dist-row .left i{width:8px;height:8px;border-radius:50%;flex:0 0 8px}
+.dist-row .left span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dist-row .right{font-family:var(--mono);font-size:12px;color:var(--text-hi);flex:0 0 auto}
+.dist-row .right em{color:var(--text-low);font-style:normal}
+.codes{display:flex;flex-wrap:wrap;gap:5px;margin-top:11px}
+.code-chip{
+  font-family:var(--mono);font-size:11px;padding:2px 7px;border-radius:6px;
+  border:1px solid rgba(255,255,255,.06);color:#7df0cf;background:rgba(18,200,148,.10);
+}
+.code-chip.w{color:#ffd08a;background:rgba(255,157,61,.12)}
+.code-chip.e{color:#ffb3b3;background:rgba(255,107,107,.12)}
+
+/* 失败诊断 */
+.diag-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;padding:3px 0}
+.diag-row span:first-child{color:var(--text-mid)}
+.diag-row .n{font-family:var(--mono);color:#ffb3b3}
+.samples{
+  margin-top:9px;padding:8px 9px;border-radius:9px;
+  background:rgba(255,107,107,.05);border:1px solid rgba(255,107,107,.12);
+  display:flex;flex-direction:column;gap:3px;
+}
+.samples p{margin:0;font-family:var(--mono);font-size:10.5px;line-height:1.45;color:var(--text-low);word-break:break-all}
+.empty-note{font-size:12px;color:var(--text-low);line-height:1.6}
+
+/* 报告区 */
+.report{display:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.report.show{display:grid}
+@media (min-width:720px){.report{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.rep-item{min-width:0}
+.rep-item .k{font-size:11px;color:var(--text-low)}
+.rep-item .v{font-family:var(--mono);font-size:14px;color:var(--text-hi);margin-top:1px}
+
+/* 页脚 */
+footer{
+  position:relative;z-index:1;max-width:1400px;margin:0 auto;
+  padding:0 clamp(14px,3vw,28px) 40px;color:var(--text-low);
+}
+.foot-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding-top:18px;border-top:1px solid var(--line)}
+@media (min-width:760px){.foot-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}}
+.foot-item h4{
+  margin:0 0 4px;font-size:11.5px;font-weight:500;letter-spacing:.06em;
+  text-transform:uppercase;color:var(--text-mid);font-family:var(--mono);
+}
+.foot-item p{margin:0;font-size:11.5px;line-height:1.6}
+
+/*  toast */
+.toast{
+  position:fixed;left:50%;bottom:26px;transform:translate(-50%,16px);
+  padding:9px 16px;border-radius:10px;font-size:12.5px;
+  background:rgba(15,25,34,.96);border:1px solid var(--line-strong);color:var(--text-hi);
+  box-shadow:0 16px 40px -16px #000;opacity:0;pointer-events:none;transition:.25s;z-index:60;
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div class="grid-bg"></div>
+<div class="glow"></div>
+
+<header>
+  <div class="head-inner">
+    <div class="brand">
+      <div class="mark" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#12c894" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 12h3l2.5-7 4 14 2.5-7H22"/>
+        </svg>
+      </div>
+      <div class="brand-txt">
+        <h1><span>网站压测台</span><em>StressLab</em></h1>
+        <p>测自己的站点能扛多少并发、P95 从哪一档开始拐</p>
+      </div>
+    </div>
+    <div class="head-right">
+      <span class="tag"><span class="dot"></span>浏览器攻击</span>
+      <span class="tag warn" id="modeTag" style="display:none"><span class="dot"></span>运行中</span>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- ================= 配置栏 ================= -->
+  <div class="col-config">
+    <aside class="panel">
+      <div class="panel-head">
+        <span class="panel-title"><span class="bullet"></span>测试配置</span>
+        <span class="mono" style="font-size:11px;color:var(--text-low)">BROWSER</span>
+      </div>
+      <div class="panel-body">
+
+        <div class="field">
+          <label class="field-label" for="url"><span>目标地址</span></label>
+          <input id="url" class="input mono" type="url" spellcheck="false"
+                 placeholder="https://你的站点.com/api/health" style="font-size:12.5px" />
+          <p class="tip">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex:0 0 13px;margin-top:2px"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
+            <span>只填你自己运营、或已获站方授权的站点地址。</span>
+          </p>
+        </div>
+
+        <div class="field">
+          <span class="field-label"><span>请求模式</span></span>
+          <div class="mode-grid">
+            <button type="button" class="chip active" data-mode="no-cors">直打</button>
+            <button type="button" class="chip" data-mode="cors">精确</button>
+          </div>
+          <p class="tip" id="modeTip">
+            <span><b>直打</b>：请求真打到服务器，但浏览器不给看响应内容 —— 只统计发出、耗时和失败，看不到状态码。</span>
+          </p>
+        </div>
+
+        <div class="row2 field">
+          <label style="display:block;min-width:0">
+            <span class="field-label"><span>请求方法</span></span>
+            <select id="method" class="input">
+              <option>GET</option><option>HEAD</option><option>POST</option>
+            </select>
+          </label>
+          <label style="display:block;min-width:0">
+            <span class="field-label"><span>单请求超时</span><span class="mono" style="font-size:11px;color:var(--text-low)">ms</span></span>
+            <input id="timeout" class="input mono" type="number" min="500" max="60000" step="500" value="10000" />
+          </label>
+        </div>
+
+        <div class="field">
+          <span class="field-label"><span>快速预设</span></span>
+          <div class="chips" id="presets"></div>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="conn"><span>并发连接数</span><span class="val" id="connVal">6</span></label>
+          <input id="conn" class="slider" type="range" min="1" max="40" step="1" value="6" />
+        </div>
+        <div class="field">
+          <label class="field-label" for="rps"><span>请求速率上限</span><span class="val" id="rpsVal">20</span></label>
+          <input id="rps" class="slider" type="range" min="0" max="300" step="5" value="20" />
+        </div>
+        <div class="field">
+          <label class="field-label" for="dur"><span>持续时长</span><span class="val" id="durVal">30s</span></label>
+          <input id="dur" class="slider" type="range" min="5" max="600" step="5" value="30" />
+        </div>
+
+        <div class="field">
+          <button type="button" class="acc-btn" id="accBtn" aria-expanded="false">
+            <span>自定义请求头 <span class="mono" id="hdrCount"></span></span>
+            <svg class="caret" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="acc-body" id="accBody">
+            <div id="hdrRows"></div>
+            <div class="hrow">
+              <button type="button" class="chip" id="addHdr">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5v14"/></svg>添加一行
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="field-label"><span>请求体（POST 可填）</span></span>
+          <textarea id="body" class="input mono" spellcheck="false" style="font-size:12px" placeholder='{"ping":true}'></textarea>
+        </div>
+
+        <div class="field">
+          <label class="consent">
+            <input type="checkbox" id="consent" />
+            <span>我确认这个站点由我本人运营，或我已获得站方的压测授权</span>
+          </label>
+        </div>
+
+        <p class="err" id="err" style="display:none"></p>
+
+        <div id="runBox" style="display:none">
+          <div class="progress"><i id="progBar"></i></div>
+          <div class="run-meta">
+            <span id="runElapsed">0.0s</span>
+            <span id="runLeft">剩余 —</span>
+          </div>
+        </div>
+
+        <div style="margin-top:12px">
+          <button type="button" class="btn btn-primary" id="startBtn" disabled>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></svg>
+            <span id="startTxt">开始压测</span>
+          </button>
+          <button type="button" class="btn btn-danger" id="stopBtn" style="display:none;margin-top:8px">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect width="14" height="14" x="5" y="5" rx="2"/></svg>
+            <span>停止测试</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ================= 结果区 ================= -->
+  <div class="col-main">
+
+    <div class="verdict" id="verdict">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+      <span id="verdictTxt">配好参数、勾选授权，然后点「开始压测」。测的是「你这台设备的网络 → 目标站点」这条链路。</span>
+    </div>
+
+    <div class="stats" id="stats">
+      <div class="stat">
+        <div class="stat-top"><span class="stat-label">当前吞吐</span><span class="stat-ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-2.5a2 2 0 0 0-1.9 1.4l-2.4 8.4a.25.25 0 0 1-.5 0L9.2 2.2a.25.25 0 0 0-.5 0L6.3 10.6A2 2 0 0 1 4.5 12H2"/></svg></span></div>
+        <div class="stat-val"><span class="stat-num c-primary" id="s-rps">0</span><span class="stat-unit">req/s</span></div>
+        <div class="stat-sub" id="s-rps-sub">不限速</div>
+      </div>
+      <div class="stat">
+        <div class="stat-top"><span class="stat-label">已完成请求</span><span class="stat-ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg></span></div>
+        <div class="stat-val"><span class="stat-num c-hi" id="s-total">0</span><span class="stat-unit">次</span></div>
+        <div class="stat-sub" id="s-total-sub">并发 6</div>
+      </div>
+      <div class="stat">
+        <div class="stat-top"><span class="stat-label">成功率</span><span class="stat-ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg></span></div>
+        <div class="stat-val"><span class="stat-num c-hi" id="s-ok">0.0</span><span class="stat-unit">%</span></div>
+        <div class="stat-sub" id="s-ok-sub">失败 0</div>
+      </div>
+      <div class="stat">
+        <div class="stat-top"><span class="stat-label">平均延迟</span><span class="stat-ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="14" r="8"/><path d="M12 14v-4M10 2h4"/></svg></span></div>
+        <div class="stat-val"><span class="stat-num c-hi" id="s-avg">0.0</span><span class="stat-unit">ms</span></div>
+        <div class="stat-sub" id="s-avg-sub">最快 — / 最慢 —</div>
+      </div>
+      <div class="stat">
+        <div class="stat-top"><span class="stat-label">P95 延迟</span><span class="stat-ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 7h6v6"/><path d="m22 7-8.5 8.5-5-5L2 17"/></svg></span></div>
+        <div class="stat-val"><span class="stat-num c-accent" id="s-p95">0.0</span><span class="stat-unit">ms</span></div>
+        <div class="stat-sub" id="s-p95-sub">P50 —</div>
+      </div>
+      <div class="stat">
+        <div class="stat-top"><span class="stat-label">错误率</span><span class="stat-ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.7 18-8-14a2 2 0 0 0-3.5 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3"/><path d="M12 9v4M12 17h.01"/></svg></span></div>
+        <div class="stat-val"><span class="stat-num c-primary" id="s-err">0.00</span><span class="stat-unit">%</span></div>
+        <div class="stat-sub" id="s-err-sub">P99 —</div>
+      </div>
+    </div>
+
+    <section class="panel">
+      <div class="panel-head">
+        <span class="panel-title">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-2.5a2 2 0 0 0-1.9 1.4l-2.4 8.4a.25.25 0 0 1-.5 0L9.2 2.2a.25.25 0 0 0-.5 0L6.3 10.6A2 2 0 0 1 4.5 12H2"/></svg>
+          实时曲线
+        </span>
+        <div class="legend">
+          <span><i class="l1"></i>吞吐 <span class="mono" id="lgRps">—</span></span>
+          <span><i class="l2"></i>平均延迟 <span class="mono" id="lgLat">—</span></span>
+        </div>
+      </div>
+      <div class="panel-body" style="padding:clamp(10px,2vw,14px)">
+        <div class="chart-wrap" id="chartWrap">
+          <svg id="chart" viewBox="0 0 1000 240" preserveAspectRatio="none" role="img" aria-label="吞吐与平均延迟随时间变化的曲线">
+            <defs>
+              <linearGradient id="fillRps" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#12c894" stop-opacity=".30"/>
+                <stop offset="100%" stop-color="#12c894" stop-opacity="0"/>
+              </linearGradient>
+              <linearGradient id="strokeLat" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#ff9d3d" stop-opacity=".5"/>
+                <stop offset="100%" stop-color="#ff9d3d" stop-opacity="1"/>
+              </linearGradient>
+            </defs>
+            <g id="gridLines"></g>
+            <path id="areaPath" d="" fill="url(#fillRps)"/>
+            <path id="lineRps" d="" fill="none" stroke="#12c894" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+            <path id="lineLat" d="" fill="none" stroke="url(#strokeLat)" stroke-width="1.6" stroke-dasharray="5 4" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+            <circle id="dotRps" r="3.4" fill="#12c894" cx="-10" cy="-10" vector-effect="non-scaling-stroke"/>
+            <line id="baseLine" x1="0" x2="1000" y1="240" y2="240" stroke="rgba(120,210,185,.22)" stroke-width="1" vector-effect="non-scaling-stroke"/>
+          </svg>
+          <div class="chart-empty" id="chartEmpty">
+            <span class="t1">还没有数据</span>
+            <span class="t2">开始压测后，这里每秒画一个点</span>
+          </div>
+        </div>
+        <div class="chart-foot">
+          <span id="axisLeft">0s</span>
+          <span id="axisRight">0s</span>
+        </div>
+        <div class="chart-foot" style="margin-top:2px;font-family:var(--sans)">
+          <span>峰值吞吐 <b class="mono" id="peakRps" style="color:var(--text-mid)">—</b></span>
+          <span>峰值均延迟 <b class="mono" id="peakLat" style="color:var(--text-mid)">—</b></span>
+        </div>
+      </div>
+    </section>
+
+    <div class="duo">
+      <section class="panel">
+        <div class="panel-head">
+          <span class="panel-title">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12.8 2.2a2 2 0 0 0-1.6 0L2.6 6.1a1 1 0 0 0 0 1.8l8.6 3.9a2 2 0 0 0 1.6 0l8.6-3.9a1 1 0 0 0 0-1.8z"/><path d="M2 12a1 1 0 0 0 .6.9l8.6 3.9a2 2 0 0 0 1.6 0l8.6-3.9A1 1 0 0 0 22 12"/></svg>
+            响应分布
+          </span>
+          <span class="mono" style="font-size:11px;color:var(--text-low)" id="distTotal">0 次</span>
+        </div>
+        <div class="panel-body">
+          <div class="stack" id="stack">
+            <i style="width:100%;background:rgba(255,255,255,.04)"></i>
+          </div>
+          <div class="dist-list">
+            <div class="dist-row"><span class="left"><i style="background:#12c894"></i><span>2xx / 3xx 正常</span></span><span class="right"><b id="d-ok">0</b> <em>· 0%</em></span></div>
+            <div class="dist-row"><span class="left"><i style="background:#ff9d3d"></i><span>4xx 客户端错误</span></span><span class="right"><b id="d-client">0</b> <em>· 0%</em></span></div>
+            <div class="dist-row"><span class="left"><i style="background:#ff6b6b"></i><span>5xx 服务端错误</span></span><span class="right"><b id="d-server">0</b> <em>· 0%</em></span></div>
+            <div class="dist-row"><span class="left"><i style="background:#a78bfa"></i><span>网络失败</span></span><span class="right"><b id="d-net">0</b> <em>· 0%</em></span></div>
+          </div>
+          <div class="codes" id="codes"></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <span class="panel-title">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16h.01M12 8v4"/><path d="M15.3 2.6a2 2 0 0 1 1.4.6l4.7 4.7a2 2 0 0 1 .6 1.4v6.6a2 2 0 0 1-.6 1.4l-4.7 4.7a2 2 0 0 1-1.4.6H8.7a2 2 0 0 1-1.4-.6l-4.7-4.7A2 2 0 0 1 2 15.3V8.7a2 2 0 0 1 .6-1.4l4.7-4.7A2 2 0 0 1 8.7 2z"/></svg>
+            失败诊断
+          </span>
+          <span class="mono" style="font-size:11px;color:var(--danger)" id="diagTotal">0</span>
+        </div>
+        <div class="panel-body" id="diagBody">
+          <p class="empty-note">暂无失败请求。跑完一轮后，超时、连接失败、5xx 的归因会显示在这里。</p>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel" id="reportPanel" style="display:none">
+      <div class="panel-head">
+        <span class="panel-title">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8l6 6v12a2 2 0 0 1-2 2z"/><path d="M14 2v6h6"/></svg>
+          本轮结果
+        </span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="btn btn-ghost" id="copyBtn">复制报告</button>
+          <button type="button" class="btn btn-ghost" id="jsonBtn">下载 JSON</button>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="report show" id="reportGrid">
+          <div class="rep-item"><div class="k">总请求</div><div class="v" id="r-total">—</div></div>
+          <div class="rep-item"><div class="k">实际吞吐</div><div class="v" id="r-rps">—</div></div>
+          <div class="rep-item"><div class="k">P50 / P95 / P99</div><div class="v" id="r-pct" style="font-size:12.5px">—</div></div>
+          <div class="rep-item"><div class="k">失败构成</div><div class="v" id="r-fail" style="font-size:12.5px">—</div></div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<footer>
+  <div class="foot-grid">
+    <div class="foot-item">
+      <h4>怎么读这些数</h4>
+      <p>P95 是「最慢的 5% 有多慢」，比平均值更接近体感。吞吐离你设的上限差很多，说明目标响应慢、并发不够用。</p>
+    </div>
+    <div class="foot-item">
+      <h4>建议节奏</h4>
+      <p>先用「冒烟」跑通确认地址和状态码，再逐档加压：并发翻倍跑一轮，盯 P95 和错误率。P95 突然翻倍、或 5xx 开始出现的那一档，就是现在的瓶颈位。</p>
+    </div>
+    <div class="foot-item">
+      <h4>这个版本的限制</h4>
+      <p>压测请求从你这台设备的浏览器发出，受同源连接数限制（Chrome 同域通常 6 条长连接），并发和 RPS 都到不了原生引擎的水平；跨域压测多半读不到状态码。「精确」模式需要目标站允许跨域。</p>
+    </div>
+  </div>
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* =========================================================
+   StressLab · 单文件版
+   浏览器内压测引擎：并发 worker + 令牌式限速 + 直方图分位
+   ========================================================= */
+(function () {
+  'use strict';
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  /* ---------- 状态 ---------- */
+  var cfg = {
+    url: '',
+    mode: 'no-cors',
+    method: 'GET',
+    timeout: 10000,
+    connections: 6,
+    rps: 20,
+    duration: 30,
+    headers: [],
+    body: ''
+  };
+  var running = false, starting = false, confirmed = false;
+  var engine = null, lastStats = null, startedAtWall = 0;
+
+  var METHOD_LIST = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'];
+  var SIMPLE_METHODS = ['GET', 'HEAD', 'POST'];
+  var SIMPLE_HEADERS = ['accept', 'accept-language', 'content-language', 'content-type'];
+  var SIMPLE_TYPES = ['application/x-www-form-urlencoded', 'multipart/form-data', 'text/plain'];
+
+  /* ---------- 工具 ---------- */
+  function fmt(n, d) {
+    if (!isFinite(n)) return '—';
+    if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M';
+    if (n >= 1e4) return (n / 1e3).toFixed(1) + 'k';
+    return n.toFixed(d || 0);
+  }
+  function toast(msg) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._h);
+    t._h = setTimeout(function () { t.classList.remove('show'); }, 1800);
+  }
+  function setErr(msg) {
+    var e = $('err');
+    if (!msg) { e.style.display = 'none'; e.textContent = ''; return; }
+    e.textContent = msg; e.style.display = 'block';
+  }
+
+  /* ---------- 引擎 ---------- */
+  var NB = 5001;            // 0..4999 各 1ms；5000 及以上归入末桶
+  function newCounters() {
+    return {
+      total: 0, ok: 0, client: 0, server: 0, net: 0,
+      status: {}, errors: {}, samples: [],
+      latSum: 0, latMin: Infinity, latMax: 0,
+      hist: new Uint32Array(NB + 1),
+      times: [],
+      timeline: [], lastTotal: 0, lastLat: 0, lastTick: performance.now()
+    };
+  }
+
+  function Engine() {
+    this.c = newCounters();
+    this.stopping = false;
+    this.startedAt = 0;
+    this.cfg = null;
+    this.inflight = new Set();
+    this.timer = null;
+    this.ticker = null;
+  }
+
+  Engine.prototype.start = function (opt, onTick) {
+    var self = this;
+    this.c = newCounters();
+    this.stopping = false;
+    this.cfg = opt;
+    this.startedAt = performance.now();
+    var deadline = this.startedAt + opt.duration * 1000;
+    var gap = opt.rps > 0 ? 1000 / opt.rps : 0;
+    var nextAt = performance.now();
+
+    function pace() {
+      if (!gap) return Promise.resolve();
+      var now = performance.now();
+      if (nextAt < now) nextAt = now;
+      var wait = nextAt - now;
+      nextAt += gap;
+      if (wait < 1) return Promise.resolve();
+      return new Promise(function (r) { setTimeout(r, wait); });
+    }
+
+    function worker() {
+      var step = function () {
+        if (self.stopping || performance.now() >= deadline) return Promise.resolve();
+        return pace().then(function () {
+          if (self.stopping || performance.now() >= deadline) return Promise.resolve();
+          return self.fire(opt).then(step);
+        });
+      };
+      return step();
+    }
+
+    var workers = [];
+    for (var i = 0; i < opt.connections; i++) workers.push(worker());
+
+    // 到点即收：把仍在飞的请求直接掐掉，避免收尾被 10s 超时拖住
+    clearTimeout(this.deadlineTimer);
+    this.deadlineTimer = setTimeout(function () {
+      self.stopping = true;
+      self.inflight.forEach(function (ac) { try { ac.abort(); } catch (e) {} });
+      self.inflight.clear();
+    }, opt.duration * 1000 + 60);
+
+    this.ticker = setInterval(function () {
+      self.tick(true);
+      onTick(self.snapshot(true));
+    }, 500);
+
+    return Promise.all(workers).then(function () {
+      clearTimeout(self.deadlineTimer);
+      if (self.ticker) { clearInterval(self.ticker); self.ticker = null; }
+      self.tick(false, true);
+      onTick(self.snapshot(false));
+    });
+  };
+
+  Engine.prototype.stop = function () {
+    this.stopping = true;
+    clearTimeout(this.deadlineTimer);
+    this.inflight.forEach(function (ac) { try { ac.abort(); } catch (e) {} });
+    this.inflight.clear();
+  };
+
+  Engine.prototype.record = function (ms, status, errKind) {
+    var c = this.c;
+    ms = Math.max(0, ms);
+    c.total++;
+    c.latSum += ms;
+    if (ms < c.latMin) c.latMin = ms;
+    if (ms > c.latMax) c.latMax = ms;
+    var idx = ms < 5000 ? Math.floor(ms) : 5000;
+    if (idx < 0) idx = 0;
+    c.hist[idx]++;
+    c.times.push(performance.now());
+
+    if (errKind) {
+      c.net++;
+      c.errors[errKind] = (c.errors[errKind] || 0) + 1;
+      if (c.samples.length < 6) c.samples.push(errKind + ' · ' + Math.round(ms) + 'ms');
+      return;
+    }
+    if (status === 0) {
+      c.ok++;
+      c.status[0] = (c.status[0] || 0) + 1;
+      return;
+    }
+    c.status[status] = (c.status[status] || 0) + 1;
+    if (status >= 500) c.server++;
+    else if (status >= 400) c.client++;
+    else c.ok++;
+  };
+
+  Engine.prototype.fire = function (opt) {
+    var self = this;
+    var t0 = performance.now();
+    var ac = new AbortController();
+    this.inflight.add(ac);
+    var to = setTimeout(function () { try { ac.abort(); } catch (e) {} }, opt.timeout);
+
+    var method = opt.method;
+    var noBody = method === 'GET' || method === 'HEAD';
+    var body = (!noBody && opt.body) ? opt.body : undefined;
+
+    return fetch(opt.url, {
+      method: method,
+      headers: buildHeaders(opt),
+      body: body,
+      mode: opt.mode,
+      cache: 'no-store',
+      credentials: 'omit',
+      redirect: 'follow',
+      signal: ac.signal
+    }).then(function (res) {
+      clearTimeout(to);
+      self.inflight.delete(ac);
+      var ms = performance.now() - t0;
+      if (self.stopping) return;
+      var opaque = res.type === 'opaque' || res.type === 'opaqueredirect';
+      self.record(ms, opaque ? 0 : res.status);
+    })['catch'](function (err) {
+      clearTimeout(to);
+      self.inflight.delete(ac);
+      if (self.stopping) return;
+      var ms = performance.now() - t0;
+      var kind = 'other';
+      var name = (err && err.name) || '';
+      if (name === 'AbortError' || name === 'TimeoutError') kind = 'timeout';
+      else if (name === 'TypeError' || String((err && err.message) || '').indexOf('fetch') >= 0) kind = 'connect';
+      self.record(ms, -1, kind);
+    });
+  };
+
+  function buildHeaders(opt) {
+    var out = {};
+    opt.headers.forEach(function (h) {
+      var n = (h.name || '').trim();
+      if (!n) return;
+      var ln = n.toLowerCase();
+      if (opt.mode === 'no-cors') {
+        if (SIMPLE_HEADERS.indexOf(ln) < 0) return;
+        if (ln === 'content-type') {
+          var v = (h.value || '').toLowerCase();
+          if (!SIMPLE_TYPES.some(function (p) { return v.indexOf(p) === 0; })) return;
+        }
+      }
+      out[n] = h.value || '';
+    });
+    return out;
+  }
+
+  function pct(c, p) {
+    if (!c.total) return 0;
+    var target = Math.ceil(c.total * p), acc = 0;
+    for (var i = 0; i <= NB; i++) {
+      acc += c.hist[i];
+      if (acc >= target) return i >= NB ? 5000 : i + 0.5;
+    }
+    return c.latMax;
+  }
+
+  var WIN_MS = 2000;   // 每秒采样的吞吐用 2 秒滑窗，避免低速率下的锯齿
+  Engine.prototype.tick = function (force) {
+    var now = performance.now();
+    var dt = (now - this.c.lastTick) / 1000;
+    if (!force && dt < 0.9) return;
+    var c = this.c;
+    if (dt <= 0) return;
+    var dTotal = c.total - c.lastTotal;
+    var dLat = c.latSum - c.lastLat;
+    var cut = now - WIN_MS;
+    while (c.times.length && c.times[0] < cut) c.times.shift();
+    c.timeline.push({
+      t: (now - this.startedAt) / 1000,
+      rps: Math.round((c.times.length / (WIN_MS / 1000)) * 10) / 10,
+      avg: dTotal > 0 ? Math.round((dLat / dTotal) * 10) / 10 : 0
+    });
+    if (c.timeline.length > 700) c.timeline.shift();
+    c.lastTotal = c.total;
+    c.lastLat = c.latSum;
+    c.lastTick = now;
+  };
+
+  Engine.prototype.snapshot = function (isRunning) {
+    var c = this.c, o = this.cfg;
+    var elapsed = Math.min(o.duration, (performance.now() - this.startedAt) / 1000);
+    var avg = c.total > 0 ? c.latSum / c.total : 0;
+    return {
+      running: isRunning,
+      elapsed: Math.round(elapsed * 10) / 10,
+      duration: o.duration,
+      total: c.total,
+      ok: c.ok, client: c.client, server: c.server, net: c.net,
+      errTotal: c.client + c.server + c.net,
+      rps: elapsed > 0.2 ? Math.round((c.total / elapsed) * 10) / 10 : 0,
+      rpsLimit: o.rps,
+      connections: o.connections,
+      avg: Math.round(avg * 10) / 10,
+      p50: Math.round(pct(c, 0.5) * 10) / 10,
+      p95: Math.round(pct(c, 0.95) * 10) / 10,
+      p99: Math.round(pct(c, 0.99) * 10) / 10,
+      min: isFinite(c.latMin) ? Math.round(c.latMin * 10) / 10 : 0,
+      max: Math.round(c.latMax * 10) / 10,
+      status: Object.keys(c.status).map(function (k) { return { code: +k, count: c.status[k] }; }),
+      errors: Object.keys(c.errors).map(function (k) { return { kind: k, count: c.errors[k] }; }),
+      samples: c.samples.slice(),
+      timeline: c.timeline.slice()
+    };
+  };
+
+  /* ---------- 渲染 ---------- */
+  function animate(el, from, to, dur) {
+    dur = dur || 380;
+    var start = performance.now();
+    function frame(now) {
+      var p = Math.min(1, (now - start) / dur);
+      var e = 1 - Math.pow(1 - p, 3);
+      el.textContent = fmt(from + (to - from) * e, el.dataset.dec ? +el.dataset.dec : 0);
+      if (p < 1) requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+  var shown = {};
+  function setNum(id, val, dec) {
+    var el = $(id);
+    if (!el) return;
+    var prev = shown[id] === undefined ? 0 : shown[id];
+    shown[id] = val;
+    el.dataset.dec = dec || 0;
+    animate(el, prev, val, 380);
+  }
+
+  var GRID = $('gridLines');
+  [0.25, 0.5, 0.75, 1].forEach(function (p) {
+    var y = 240 - p * 232 - 4;
+    var l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    l.setAttribute('x1', 0); l.setAttribute('x2', 1000);
+    l.setAttribute('y1', y); l.setAttribute('y2', y);
+    l.setAttribute('stroke', 'rgba(120,210,185,.10)');
+    l.setAttribute('stroke-width', '1');
+    l.setAttribute('stroke-dasharray', '3 6');
+    l.setAttribute('vector-effect', 'non-scaling-stroke');
+    GRID.appendChild(l);
+  });
+
+  function renderChart(tl) {
+    var n = tl.length;
+    var area = $('areaPath'), lr = $('lineRps'), ll = $('lineLat'), dot = $('dotRps');
+    if (!n) {
+      area.setAttribute('d', ''); lr.setAttribute('d', ''); ll.setAttribute('d', '');
+      dot.setAttribute('cx', -10); dot.setAttribute('cy', -10);
+      $('chartEmpty').style.display = 'flex';
+      $('axisLeft').textContent = '0s'; $('axisRight').textContent = '0s';
+      $('lgRps').textContent = '—'; $('lgLat').textContent = '—';
+      $('peakRps').textContent = '—'; $('peakLat').textContent = '—';
+      return;
+    }
+    $('chartEmpty').style.display = 'none';
+    var maxRps = 1, maxLat = 1, peakLat = 0;
+    tl.forEach(function (p) {
+      if (p.rps > maxRps) maxRps = p.rps * 1.06;
+      if (p.avg > maxLat) maxLat = p.avg * 1.12;
+      if (p.avg > peakLat) peakLat = p.avg;
+    });
+    var maxT = Math.max(1, tl[n - 1].t);
+    function X(i) { return (i / Math.max(1, n - 1)) * 1000; }
+    function Yr(v) { return 236 - (v / maxRps) * 226; }
+    function Yl(v) { return 236 - (v / maxLat) * 226; }
+
+    var dRps = '', dLat = '';
+    tl.forEach(function (p, i) {
+      dRps += (i ? 'L' : 'M') + X(i).toFixed(1) + ',' + Yr(p.rps).toFixed(1);
+      dLat += (i ? 'L' : 'M') + X(i).toFixed(1) + ',' + Yl(p.avg).toFixed(1);
+    });
+    lr.setAttribute('d', dRps);
+    ll.setAttribute('d', dLat);
+    area.setAttribute('d', dRps + ' L' + X(n - 1).toFixed(1) + ',240 L0,240 Z');
+    dot.setAttribute('cx', X(n - 1).toFixed(1));
+    dot.setAttribute('cy', Yr(tl[n - 1].rps).toFixed(1));
+
+    $('lgRps').textContent = tl[n - 1].rps.toFixed(0) + '/s';
+    $('lgLat').textContent = tl[n - 1].avg.toFixed(1) + 'ms';
+    $('peakRps').textContent = maxRps.toFixed(0) + ' req/s';
+    $('peakLat').textContent = peakLat.toFixed(1) + ' ms';
+    $('axisLeft').textContent = '0s';
+    $('axisRight').textContent = Math.round(maxT) + 's';
+  }
+
+  function renderDist(s) {
+    var total = s.total;
+    var parts = [
+      { k: 'ok', v: s.ok, c: '#12c894' },
+      { k: 'client', v: s.client, c: '#ff9d3d' },
+      { k: 'server', v: s.server, c: '#ff6b6b' },
+      { k: 'net', v: s.net, c: '#a78bfa' }
+    ];
+    var stack = $('stack');
+    if (total === 0) {
+      stack.innerHTML = '<i style="width:100%;background:rgba(255,255,255,.04)"></i>';
+    } else {
+      stack.innerHTML = parts.map(function (p) {
+        var w = (p.v / total) * 100;
+        return p.v > 0 ? '<i style="width:' + w + '%;background:' + p.c + '" title="' + p.v + '"></i>' : '';
+      }).join('');
+    }
+    $('d-ok').textContent = s.ok;
+    $('d-client').textContent = s.client;
+    $('d-server').textContent = s.server;
+    $('d-net').textContent = s.net;
+    $('distTotal').textContent = total + ' 次';
+    var pctOf = function (v) { return total ? ((v / total) * 100).toFixed(1) + '%' : '0%'; };
+    document.querySelectorAll('.dist-row').forEach(function (row, i) {
+      var em = row.querySelector('em');
+      if (em) em.textContent = '· ' + pctOf(parts[i].v);
+    });
+
+    var codes = $('codes');
+    var arr = s.status.slice().sort(function (a, b) { return b.count - a.count; }).slice(0, 8);
+    codes.innerHTML = arr.map(function (x) {
+      var cls = x.code >= 500 ? 'e' : x.code >= 400 ? 'w' : '';
+      var label = x.code === 0 ? 'opaque' : x.code;
+      return '<span class="code-chip ' + cls + '">' + label + ' × ' + fmt(x.count) + '</span>';
+    }).join('');
+  }
+
+  var ERR_LABEL = {
+    timeout: '请求超时',
+    connect: '连接失败（或跨域被拦）',
+    other: '其它网络错误'
+  };
+  function renderDiag(s) {
+    $('diagTotal').textContent = s.errTotal;
+    var box = $('diagBody');
+    if (!s.errTotal) {
+      box.innerHTML = '<p class="empty-note">' + (s.total ? '这一轮没有失败请求 —— 全程 2xx/3xx 或全部直打成功。' : '暂无失败请求。跑完一轮后，超时、连接失败、5xx 的归因会显示在这里。') + '</p>';
+      return;
+    }
+    var html = '';
+    s.errors.forEach(function (e) {
+      html += '<div class="diag-row"><span>' + (ERR_LABEL[e.kind] || e.kind) + '</span><span class="n">' + e.count + '</span></div>';
+    });
+    if (s.client) html += '<div class="diag-row"><span>4xx 响应</span><span class="n" style="color:#ffd08a">' + s.client + '</span></div>';
+    if (s.server) html += '<div class="diag-row"><span>5xx 响应</span><span class="n">' + s.server + '</span></div>';
+    if (s.samples.length) {
+      html += '<div class="samples">' + s.samples.slice(0, 3).map(function (x) {
+        return '<p>' + x.replace(/</g, '&lt;') + '</p>';
+      }).join('') + '</div>';
+    }
+    box.innerHTML = html;
+  }
+
+  var ICON_OK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>';
+  var ICON_W = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.7 18-8-14a2 2 0 0 0-3.5 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3"/><path d="M12 9v4M12 17h.01"/></svg>';
+  var ICON_I = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>';
+
+  function verdictOf(s) {
+    if (!s || !s.total) return { tone: '', icon: ICON_I, text: '配好参数、勾选授权，然后点「开始压测」。测的是「你这台设备的网络 → 目标站点」这条链路。' };
+    if (s.server > 0) return { tone: 'danger', icon: ICON_W, text: '出现 ' + s.server + ' 次 5xx —— 这一档压力已经压到服务端瓶颈了。' };
+    var rate = (s.errTotal / s.total) * 100;
+    if (rate > 5) return { tone: 'danger', icon: ICON_W, text: '失败率 ' + rate.toFixed(1) + '%，超时或连接失败偏多：降并发、拉长超时，或换「精确」模式看具体原因。' };
+    if (s.p95 > 1500) return { tone: 'accent', icon: ICON_W, text: 'P95 已经 ' + s.p95.toFixed(0) + 'ms，响应明显变慢，再往上加压意义不大。' };
+    if (rate === 0 && s.rps >= 3) return { tone: 'primary', icon: ICON_OK, text: '零失败，P95 只有 ' + s.p95.toFixed(0) + 'ms —— 这一档压力站点扛得住。' };
+    return { tone: 'accent', icon: ICON_W, text: '整体可用，个别请求失败，看下面的失败诊断。' };
+  }
+
+  function render(s, isFinal) {
+    lastStats = s;
+    setNum('s-rps', s.rps, 1);
+    setNum('s-total', s.total, 0);
+    var okRate = s.total ? (s.ok / s.total) * 100 : 0;
+    setNum('s-ok', okRate, 1);
+    setNum('s-avg', s.avg, 1);
+    setNum('s-p95', s.p95, 1);
+    var errRate = s.total ? (s.errTotal / s.total) * 100 : 0;
+    setNum('s-err', errRate, 2);
+
+    $('s-rps-sub').textContent = s.rpsLimit ? '上限 ' + s.rpsLimit + '/s' : '不限速';
+    $('s-total-sub').textContent = '并发 ' + s.connections;
+    $('s-ok-sub').textContent = '失败 ' + fmt(s.errTotal);
+    $('s-avg-sub').textContent = '最快 ' + fmt(s.min, 1) + ' / 最慢 ' + fmt(s.max, 1);
+    $('s-p95-sub').textContent = 'P50 ' + fmt(s.p50, 1);
+    $('s-err-sub').textContent = 'P99 ' + fmt(s.p99, 1);
+
+    var okEl = $('s-ok'), errEl = $('s-err');
+    okEl.className = 'stat-num ' + (s.total === 0 ? 'c-hi' : okRate >= 99 ? 'c-primary' : okRate >= 95 ? 'c-accent' : 'c-danger');
+    errEl.className = 'stat-num ' + (errRate === 0 ? 'c-primary' : errRate < 1 ? 'c-accent' : 'c-danger');
+
+    renderChart(s.timeline);
+    renderDist(s);
+    renderDiag(s);
+
+    if (isFinal) {
+      var v = verdictOf(s);
+      var box = $('verdict');
+      box.className = 'verdict ' + v.tone;
+      box.innerHTML = v.icon + '<span>' + v.text + '</span>';
+      $('reportPanel').style.display = 'block';
+      $('r-total').textContent = fmt(s.total) + ' 次';
+      $('r-rps').textContent = s.rps.toFixed(1) + ' req/s';
+      $('r-pct').textContent = fmt(s.p50, 0) + ' / ' + fmt(s.p95, 0) + ' / ' + fmt(s.p99, 0) + ' ms';
+      $('r-fail').textContent = s.errTotal ? (s.net + s.client + s.server) + ' 次' : '0';
+    } else if (!running) {
+      var v2 = verdictOf(null);
+      var b2 = $('verdict');
+      b2.className = 'verdict';
+      b2.innerHTML = v2.icon + '<span>' + v2.text + '</span>';
+    }
+  }
+
+  /* ---------- 交互 ---------- */
+  function fillSliders() {
+    [['conn', 'connVal', cfg.connections, ''], ['rps', 'rpsVal', cfg.rps, ''], ['dur', 'durVal', cfg.duration, 's']]
+      .forEach(function (a) {
+        var input = $(a[0]);
+        input.value = a[2];
+        var p = ((a[2] - input.min) / (input.max - input.min)) * 100;
+        input.style.setProperty('--p', p + '%');
+        $(a[1]).textContent = a[2] + a[3];
+      });
+  }
+
+  var PRESETS_ALL = [
+    { id: 'smoke', name: '冒烟', desc: '先探通不通', c: 1, r: 5, d: 15, t: 10000 },
+    { id: 'normal', name: '常规', desc: '日常容量体检', c: 6, r: 20, d: 30, t: 10000 },
+    { id: 'plus', name: '加压', desc: '看响应变化', c: 16, r: 60, d: 45, t: 10000 },
+    { id: 'max', name: '满载', desc: '浏览器上限', c: 30, r: 200, d: 30, t: 15000 }
+  ];
+  function renderPresets() {
+    $('presets').innerHTML = PRESETS_ALL.map(function (p) {
+      var active = cfg.connections === p.c && cfg.rps === p.r && cfg.duration === p.d;
+      return '<button type="button" class="chip' + (active ? ' active' : '') + '" data-p="' + p.id + '" title="' + p.desc + '"' + (running ? ' disabled' : '') + '>' +
+        p.name + '<span class="n">' + p.c + 'c/' + p.r + 'r</span></button>';
+    }).join('');
+  }
+  $('presets').addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-p]');
+    if (!btn || running) return;
+    var p = PRESETS_ALL.filter(function (x) { return x.id === btn.dataset.p; })[0];
+    if (!p) return;
+    cfg.connections = p.c; cfg.rps = p.r; cfg.duration = p.d; cfg.timeout = p.t;
+    $('timeout').value = p.t;
+    fillSliders(); renderPresets(); save();
+  });
+
+  // 模式
+  function syncModeUI() {
+    document.querySelectorAll('[data-mode]').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.mode === cfg.mode);
+    });
+    $('modeTip').innerHTML = cfg.mode === 'no-cors'
+      ? '<span><b>直打</b>：请求真打到服务器，但浏览器不给看响应内容 —— 只统计发出、耗时和失败，看不到状态码。</span>'
+      : '<span><b>精确</b>：能读状态码和 4xx/5xx 分布，但目标站必须允许跨域（返回 Access-Control-Allow-Origin），否则会全部失败。</span>';
+    var sel = $('method');
+    sel.innerHTML = (cfg.mode === 'no-cors' ? SIMPLE_METHODS : METHOD_LIST)
+      .map(function (m) { return '<option' + (m === cfg.method ? ' selected' : '') + '>' + m + '</option>'; }).join('');
+    if (cfg.mode === 'no-cors' && SIMPLE_METHODS.indexOf(cfg.method) < 0) {
+      cfg.method = 'GET'; sel.value = 'GET';
+    }
+  }
+  document.querySelectorAll('[data-mode]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      if (running) return;
+      cfg.mode = btn.dataset.mode;
+      syncModeUI();
+      save();
+    });
+  });
+
+  // 滑块
+  $('conn').addEventListener('input', function () {
+    cfg.connections = +this.value;
+    var p = ((this.value - this.min) / (this.max - this.min)) * 100;
+    this.style.setProperty('--p', p + '%');
+    $('connVal').textContent = cfg.connections;
+    $('s-total-sub').textContent = '并发 ' + cfg.connections;
+    renderPresets(); save();
+  });
+  $('rps').addEventListener('input', function () {
+    cfg.rps = +this.value;
+    var p = ((this.value - this.min) / (this.max - this.min)) * 100;
+    this.style.setProperty('--p', p + '%');
+    $('rpsVal').textContent = cfg.rps === 0 ? '不限' : cfg.rps;
+    renderPresets(); save();
+  });
+  $('dur').addEventListener('input', function () {
+    cfg.duration = +this.value;
+    var p = ((this.value - this.min) / (this.max - this.min)) * 100;
+    this.style.setProperty('--p', p + '%');
+    $('durVal').textContent = cfg.duration + 's';
+    renderPresets(); save();
+  });
+
+  // 请求头
+  $('accBtn').addEventListener('click', function () {
+    var open = this.classList.toggle('open');
+    $('accBody').classList.toggle('open', open);
+    this.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  function renderHeaders() {
+    $('hdrRows').innerHTML = cfg.headers.map(function (h, i) {
+      return '<div class="hrow">' +
+        '<input class="input mono" data-h="name" data-i="' + i + '" placeholder="名称" value="' + (h.name || '').replace(/"/g, '&quot;') + '"' + (running ? ' disabled' : '') + ' />' +
+        '<input class="input mono" data-h="value" data-i="' + i + '" placeholder="值" value="' + (h.value || '').replace(/"/g, '&quot;') + '"' + (running ? ' disabled' : '') + ' />' +
+        '<button type="button" class="icon-btn" data-del="' + i + '" aria-label="删除请求头"' + (running ? ' disabled' : '') + '>' +
+          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>' +
+        '</button></div>';
+    }).join('');
+    $('hdrCount').textContent = cfg.headers.length ? '(' + cfg.headers.length + ')' : '';
+  }
+  $('hdrRows').addEventListener('input', function (e) {
+    var el = e.target;
+    if (!el.dataset.h) return;
+    cfg.headers[+el.dataset.i][el.dataset.h] = el.value;
+    save();
+  });
+  $('hdrRows').addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-del]');
+    if (!btn || running) return;
+    cfg.headers.splice(+btn.dataset.del, 1);
+    renderHeaders(); save();
+  });
+  $('addHdr').addEventListener('click', function () {
+    if (running) return;
+    cfg.headers.push({ name: '', value: '' });
+    renderHeaders(); save();
+  });
+
+  // 其他输入
+  $('url').addEventListener('input', function () { cfg.url = this.value; updateStartState(); save(); });
+  $('url').addEventListener('blur', function () {
+    var v = this.value.trim();
+    if (v && !/^https?:\/\//i.test(v)) {
+      this.value = 'https://' + v;
+      cfg.url = this.value;
+      updateStartState(); save();
+    }
+  });
+  $('method').addEventListener('change', function () { cfg.method = this.value; save(); });
+  $('timeout').addEventListener('change', function () {
+    var v = Math.max(500, Math.min(60000, +this.value || 10000));
+    this.value = v; cfg.timeout = v; save();
+  });
+  $('body').addEventListener('input', function () { cfg.body = this.value; save(); });
+  $('consent').addEventListener('change', function () { confirmed = this.checked; updateStartState(); });
+
+  function updateStartState() {
+    var ok = confirmed && !!cfg.url.trim() && !running && !starting;
+    $('startBtn').disabled = !ok;
+  }
+
+  /* ---------- 启动 / 停止 ---------- */
+  $('startBtn').addEventListener('click', function () {
+    setErr('');
+    if (!cfg.url.trim()) { setErr('先填目标地址'); return; }
+    if (!/^https?:\/\//i.test(cfg.url.trim())) { setErr('地址要以 http:// 或 https:// 开头'); return; }
+    if (!confirmed) { setErr('先勾选下方的授权确认'); return; }
+    if (cfg.mode === 'no-cors' && SIMPLE_METHODS.indexOf(cfg.method) < 0) {
+      setErr('直打模式只能发 GET / HEAD / POST，换方法请切到「精确」模式'); return;
+    }
+
+    try { new URL(cfg.url.trim()); } catch (e) { setErr('地址格式不对，检查一下'); return; }
+
+    running = true; starting = false;
+    startedAtWall = Date.now();
+    $('startBtn').style.display = 'none';
+    $('stopBtn').style.display = 'flex';
+    $('runBox').style.display = 'block';
+    $('modeTag').style.display = 'inline-flex';
+    $('reportPanel').style.display = 'none';
+    document.querySelectorAll('.slider').forEach(function (s) { s.disabled = true; });
+    $('url').disabled = true; $('method').disabled = true; $('timeout').disabled = true;
+    $('body').disabled = true; $('consent').disabled = true;
+    renderPresets(); renderHeaders();
+    $('modeTag').innerHTML = '<span class="dot"></span>运行中';
+    $('modeTag').classList.add('warn');
+
+    var opt = {
+      url: cfg.url.trim(),
+      mode: cfg.mode,
+      method: cfg.method,
+      timeout: cfg.timeout,
+      connections: cfg.connections,
+      rps: cfg.rps,
+      duration: cfg.duration,
+      headers: cfg.headers.slice(),
+      body: cfg.body
+    };
+
+    engine = new Engine();
+    engine.start(opt, function (s) {
+      render(s, !s.running);
+      if (!s.running) finish();
+    })['catch'](function (e) {
+      setErr('压测引擎异常：' + (e && e.message ? e.message : e));
+      finish();
+    });
+
+    // 启动即给个 0 值快照，避免图表空白跳动
+    render(engine.snapshot(true), false);
+  });
+
+  $('stopBtn').addEventListener('click', function () {
+    if (engine) engine.stop();
+    $('stopBtn').disabled = true;
+    $('stopBtn').querySelector('span').textContent = '正在收尾…';
+  });
+
+  function finish() {
+    running = false;
+    $('startBtn').style.display = 'flex';
+    $('stopBtn').style.display = 'none';
+    $('stopBtn').disabled = false;
+    $('stopBtn').querySelector('span').textContent = '停止测试';
+    $('modeTag').style.display = 'none';
+    document.querySelectorAll('.slider').forEach(function (s) { s.disabled = false; });
+    $('url').disabled = false; $('method').disabled = false; $('timeout').disabled = false;
+    $('body').disabled = false; $('consent').disabled = false;
+    $('progBar').style.width = '100%';
+    updateStartState(); renderPresets(); renderHeaders();
+  }
+
+  // 进度
+  setInterval(function () {
+    if (!running || !engine) return;
+    var s = engine.snapshot(true);
+    var p = Math.min(100, (s.elapsed / s.duration) * 100);
+    $('progBar').style.width = p + '%';
+    $('runElapsed').textContent = s.elapsed.toFixed(1) + 's / ' + s.duration + 's';
+    $('runLeft').textContent = '剩余 ' + Math.max(0, s.duration - s.elapsed).toFixed(0) + 's';
+  }, 200);
+
+  /* ---------- 报告 ---------- */
+  function reportText() {
+    var s = lastStats;
+    if (!s) return '';
+    var d = new Date(startedAtWall);
+    var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+    var ts = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+    var failRate = s.total ? ((s.errTotal / s.total) * 100).toFixed(2) : '0.00';
+    return [
+      'StressLab 压测报告',
+      '时间：' + ts,
+      '目标：' + cfg.url,
+      '参数：' + cfg.method + ' / 并发 ' + s.connections + ' / 限速 ' + (s.rpsLimit || '不限') + ' / 时长 ' + s.duration + 's / 超时 ' + cfg.timeout + 'ms / 模式 ' + (cfg.mode === 'cors' ? '精确' : '直打'),
+      '请求：' + s.total + ' 次，成功 ' + s.ok + '（' + (s.total ? ((s.ok / s.total) * 100).toFixed(1) : '0') + '%），失败 ' + s.errTotal + '（' + failRate + '%）',
+      '吞吐：' + s.rps.toFixed(1) + ' req/s',
+      '延迟：平均 ' + s.avg.toFixed(1) + 'ms，P50 ' + s.p50.toFixed(0) + 'ms，P95 ' + s.p95.toFixed(0) + 'ms，P99 ' + s.p99.toFixed(0) + 'ms，最快 ' + s.min.toFixed(1) + 'ms，最慢 ' + s.max.toFixed(1) + 'ms',
+      '分布：2xx/3xx ' + s.ok + '，4xx ' + s.client + '，5xx ' + s.server + '，网络失败 ' + s.net,
+      '结论：' + verdictOf(s).text.replace(/<[^>]+>/g, '')
+    ].join('\n');
+  }
+
+  $('copyBtn').addEventListener('click', function () {
+    var txt = reportText();
+    if (!txt) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(function () { toast('报告已复制'); }, function () { fallbackCopy(txt); });
+    } else fallbackCopy(txt);
+  });
+  function fallbackCopy(txt) {
+    var ta = document.createElement('textarea');
+    ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast('报告已复制'); } catch (e) { toast('复制失败，请手动选择'); }
+    document.body.removeChild(ta);
+  }
+
+  $('jsonBtn').addEventListener('click', function () {
+    if (!lastStats) return;
+    var data = {
+      tool: 'StressLab（浏览器版）',
+      startedAt: new Date(startedAtWall).toISOString(),
+      target: cfg.url,
+      config: { method: cfg.method, mode: cfg.mode, connections: cfg.connections, rps: cfg.rps, duration: cfg.duration, timeout_ms: cfg.timeout },
+      stats: {
+        total: lastStats.total, ok: lastStats.ok, client_err: lastStats.client,
+        server_err: lastStats.server, net_err: lastStats.net, rps: lastStats.rps,
+        avg_ms: lastStats.avg, p50_ms: lastStats.p50, p95_ms: lastStats.p95, p99_ms: lastStats.p99,
+        min_ms: lastStats.min, max_ms: lastStats.max,
+        status: lastStats.status, errors: lastStats.errors, timeline: lastStats.timeline
+      }
+    };
+    var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'stresslab-' + Date.now() + '.json';
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 3000);
+    toast('已下载结果 JSON');
+  });
+
+  /* ---------- 本地记忆 ---------- */
+  var KEY = 'stresslab.single.v1';
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) {}
+  }
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (raw) {
+        var o = JSON.parse(raw);
+        Object.keys(cfg).forEach(function (k) { if (o[k] !== undefined) cfg[k] = o[k]; });
+      }
+    } catch (e) {}
+    // URL 参数优先
+    try {
+      var p = new URLSearchParams(location.search).get('url');
+      if (p) cfg.url = p;
+    } catch (e) {}
+  }
+
+  /* ---------- 初始化 ---------- */
+  load();
+  $('url').value = cfg.url || '';
+  $('method').innerHTML = (cfg.mode === 'no-cors' ? SIMPLE_METHODS : METHOD_LIST)
+    .map(function (m) { return '<option' + (m === cfg.method ? ' selected' : '') + '>' + m + '</option>'; }).join('');
+  if (cfg.mode === 'no-cors' && SIMPLE_METHODS.indexOf(cfg.method) < 0) cfg.method = 'GET';
+  $('timeout').value = cfg.timeout;
+  $('body').value = cfg.body || '';
+  syncModeUI();
+  $('timeout').value = cfg.timeout;
+  $('method').value = cfg.method;
+  fillSliders();
+  renderPresets();
+  renderHeaders();
+  renderChart([]);
+  updateStartState();
+})();
+</script>
+</body>
+</html>
